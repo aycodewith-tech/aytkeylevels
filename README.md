@@ -1,2 +1,25 @@
-# aytkeylevels
-MT5 Keylevels detector
+# AYTRADES KEYLEVELS
+
+One Python desktop app and one self-contained HTML dashboard. The app detects your operating system, device model (where available), CPU architecture, and WebView automatically. It reads from an already signed-in MT5 terminal. It does not request an API key, copy broker credentials, or execute trades.
+
+## Start
+
+- **macOS:** Open `run.command`. The app uses the native WKWebView and your existing ARIA `metatrader` stdio MCP launcher (`~/.aria/mcp_servers.json`, or set `ARIA_HOME`). Keep MetaTrader 5 signed in. On a new Mac, set up the local ARIA MCP launcher for that Mac's MT5 installation; the Windows-only MetaTrader5 Python bindings do not run natively on macOS. If Python dependencies are missing, run `python3 -m venv .venv` then `.venv/bin/python -m pip install -r requirements.txt` in this directory first.
+- **Windows:** Install Python 3.11 x64, Microsoft Edge WebView2 Runtime, and the desktop MetaTrader 5 terminal. Open MT5 and sign in with your broker, then double-click `Run Windows.cmd`. The launcher creates a local Windows Python environment and downloads dependencies on first use. The app uses WebView2 and tries direct local MT5 first, then the ARIA stdio MCP launcher if configured. If the terminal is not found or there are several installations, set the `AYTRADES_MT5_TERMINAL` environment variable to the full path to the desired `terminal64.exe`. On Windows ARM, the reference setup is x64 Python under emulation; that setup has not been tested.
+
+The folder can be copied between systems. Do not copy `.venv` / `.venv-win`; each system needs its own environment. The new app uses separate settings: `~/.aytrades-keylevels/state.json` on Mac and `%LOCALAPPDATA%/AYTRADES KEYLEVELS/state.json` on Windows. The original app and its settings are untouched.
+
+## Diagnostics
+
+Run `./run.command --device` on Mac or `"Run Windows.cmd" --device` in Windows Command Prompt to print the detected platform and WebView. Replace `--device` with `--check` for one read-only MT5 scan (does not update alert state). Use `--connection mcp` to force MCP or `--connection local` to force native Windows MT5. Check that `status` is `Live`, `account` is `true`, and all intended frames loaded. If your broker does not offer the default Volatility indices, edit the watchlist under Settings first.
+
+- **Scanner:** independent Daily, H8, H4 and H1 results for each watchlist symbol; default watchlist is five Volatility indices. Edit it under Settings using exact broker symbol names. Results use the latest closed candle only (no intrabar signals or missed-candle backfill). On first observation for a symbol/timeframe, show its candidates silently; later new closed-candle candidates create alerts. The saved ARIA strategy (`KeyLevels`, `st_41288dd3`) contains pattern names but no exact formulas. The eight explicit detector definitions are shown in the dashboard; treat hits as candidates, not mechanically exact reproductions of discretionary chart calls. Pattern labels can overlap.
+- **Account / Trades / History:** balance, equity, floating P/L and free margin, current positions and pending orders, and the most recent 500 deal records in the past 30 days. Broker balance events are included.
+- **Alerts:** native sound repeats approximately every four seconds while an alert is pending. Snooze for 5/15/30/60 minutes; sound automatically resumes if alerts are still pending. Acknowledge to clear the pending state. Snooze does not discard alerts. The dashboard must remain running for scans or sound; sleep/closed app pauses monitoring. Use Test sound to check your device volume/output. Local watchlist, alert history and snooze state are stored in the system-specific path above.
+- **Frontend:** `dashboard.html` is the only HTML file and contains all CSS and JavaScript; it runs in a native Python WebView rather than a browser tab. No CDNs or hosted frontend are used.
+
+## Verification
+
+- **Live on macOS 15.7.9 (Intel):** The native WKWebView displayed the branded dashboard, detected device and ARIA MCP transport, four metrics, and four scanner steps. A live MT5 scan loaded all 20 default symbol/timeframe feeds with no errors. A test alert verified that the Snooze and Acknowledge controls save their state; the native sound process reported success.
+- **Windows code checks:** Mocked tests cover Windows OS/device detection, WebView2 selection, local MT5 reads for account/positions/orders/history and all four timeframes, MCP fallback and the Windows sound call. A compatible MT5 wheel is published for Python 3.11 x64. This Mac has no accessible Windows test environment: the actual Windows launcher, WebView2, sound output and live MT5 terminal connection have not been run on Windows.
+- **Regression suite:** `python -m unittest -v` (11 tests). To confirm Windows after setup, run `"Run Windows.cmd" --check`, open the launcher normally and check the Live indicator, Settings, and Test sound. Snooze requires a pending alert to verify pause/resume behavior.
